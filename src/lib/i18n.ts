@@ -13,6 +13,11 @@ export const copy = {
     indonesian: "Bahasa Indonesia",
     english: "English",
     letter: "Surat",
+    musicMute: "Matikan musik",
+    musicUnmute: "Nyalakan musik",
+    share: "Bagikan",
+    shareDone: "Gambar disimpan & caption disalin",
+    shareError: "Gagal membuat gambar. Coba lagi.",
   },
   en: {
     hint: "Tap the envelope to open your message",
@@ -26,5 +31,10 @@ export const copy = {
     indonesian: "Indonesian",
     english: "English",
     letter: "Letter",
+    musicMute: "Mute music",
+    musicUnmute: "Unmute music",
+    share: "Share",
+    shareDone: "Image saved & caption copied",
+    shareError: "Could not create image. Try again.",
   },
 } as const;

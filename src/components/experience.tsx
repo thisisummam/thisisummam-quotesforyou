@@ -1,8 +1,9 @@
-import { Moon, Sun } from "lucide-react";
+import { Check, Moon, Share2, Sun, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { audio } from "@/lib/audio-bus";
 import { copy, type Lang } from "@/lib/i18n";
 import { loadBag, takeNext, type Bag } from "@/lib/quote-bag";
+import { shareQuoteCard } from "@/lib/share-card";
 
 type Theme = "dark" | "light";
 type Phase = "loading" | "error" | "entering" | "idle" | "opening" | "open" | "closing";
@@ -15,6 +16,7 @@ type QuoteRecord = {
 
 const THEME_KEY = "thisisummam-theme";
 const LANG_KEY = "thisisummam-lang";
+const MUSIC_KEY = "thisisummam-music-muted";
 
 function motionMs(ms: number) {
   if (typeof window === "undefined") return ms;
@@ -105,6 +107,9 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [lang, setLang] = useState<Lang>("id");
   const [theme, setTheme] = useState<Theme>("dark");
+  const [musicMuted, setMusicMuted] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<QuoteRecord[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
   const bagRef = useRef<Bag | null>(null);
@@ -119,8 +124,11 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
   useLayoutEffect(() => {
     const storedTheme = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
     const storedLang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "id";
+    const storedMuted = localStorage.getItem(MUSIC_KEY) === "true";
     setTheme(storedTheme);
     setLang(storedLang);
+    setMusicMuted(storedMuted);
+    audio.setMusicMuted(storedMuted);
     applyTheme(storedTheme);
     document.documentElement.lang = storedLang;
   }, []);
@@ -130,7 +138,7 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
     let cancelled = false;
     async function load() {
       try {
-        const response = await fetch("/quotesforyou/data/quotes.json");
+        const response = await fetch("/data/quotes.json");
         if (!response.ok) throw new Error(String(response.status));
         const data: unknown = await response.json();
         if (!Array.isArray(data) || data.length < 1000 || !data.every(isQuote)) {
@@ -158,8 +166,8 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
   }, [phase]);
 
   useEffect(() => {
-    if (phase === "open") audio.startMusic();
-  }, [phase]);
+    if (phase === "open" && !musicMuted) audio.startMusic();
+  }, [phase, musicMuted]);
 
   function later(run: () => void, ms: number) {
     const id = window.setTimeout(run, ms);
@@ -188,6 +196,43 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
     applyTheme(next);
   }
 
+  function toggleMusic() {
+    audio.unlock();
+    audio.playClick();
+    const next = !musicMuted;
+    setMusicMuted(next);
+    localStorage.setItem(MUSIC_KEY, String(next));
+    audio.setMusicMuted(next);
+    if (!next && phase === "open" && !audio.hasActiveMusic()) {
+      audio.startMusic();
+    }
+  }
+
+  async function handleShare() {
+    if (!quote || phase !== "open" || sharing) return;
+    audio.unlock();
+    audio.playClick();
+    setSharing(true);
+    setShareNote(null);
+    try {
+      const result = await shareQuoteCard({
+        quote: message,
+        author: quote.author || undefined,
+        theme,
+        lang,
+      });
+      if (result === "downloaded") {
+        setShareNote(text.shareDone);
+        later(() => setShareNote(null), 2600);
+      }
+    } catch {
+      setShareNote(text.shareError);
+      later(() => setShareNote(null), 2600);
+    } finally {
+      setSharing(false);
+    }
+  }
+
 function openEnvelope() {
   if (phase !== "idle" || lockRef.current || !bagRef.current) return;
   resetEnvTilt();
@@ -210,6 +255,7 @@ function openNext() {
   audio.unlock();
   audio.playClick();
   audio.stopMusic();
+  setShareNote(null);
   setPhase("closing");
   later(() => {
     setPhase("idle");
@@ -263,7 +309,7 @@ function openNext() {
             onClick={toggleTheme}
             aria-label={theme === "dark" ? text.themeToLight : text.themeToDark}
           >
-            {theme === "dark" ? <Sun strokeWidth={1.75} /> : <Moon strokeWidth={1.75} />}
+            {theme === "dark" ? <Moon strokeWidth={1.75} /> : <Sun strokeWidth={1.75} />}
           </button>
         </div>
       </header>
@@ -327,9 +373,38 @@ function openNext() {
               </>
             ) : null}
           </article>
-          <button type="button" className="next-btn" onClick={openNext} tabIndex={phase === "open" ? 0 : -1}>
-            {text.next}
-          </button>
+          <div className="letter-actions">
+            <button type="button" className="next-btn" onClick={openNext} tabIndex={phase === "open" ? 0 : -1}>
+              {text.next}
+            </button>
+            <button
+              type="button"
+              className={musicMuted ? "music-btn is-muted" : "music-btn"}
+              onClick={toggleMusic}
+              aria-label={musicMuted ? text.musicUnmute : text.musicMute}
+              aria-pressed={musicMuted}
+              title={musicMuted ? text.musicUnmute : text.musicMute}
+              tabIndex={phase === "open" ? 0 : -1}
+            >
+              {musicMuted ? <VolumeX strokeWidth={1.9} /> : <Volume2 strokeWidth={1.9} />}
+            </button>
+            <button
+              type="button"
+              className={shareNote === text.shareDone ? "share-btn is-done" : "share-btn"}
+              onClick={() => void handleShare()}
+              disabled={sharing}
+              aria-label={text.share}
+              title={text.share}
+              tabIndex={phase === "open" ? 0 : -1}
+            >
+              {shareNote === text.shareDone ? <Check strokeWidth={2.2} /> : <Share2 strokeWidth={1.9} />}
+            </button>
+          </div>
+          {shareNote ? (
+            <p className="share-note" role="status">
+              {shareNote}
+            </p>
+          ) : null}
         </div>
       </main>
     </div>

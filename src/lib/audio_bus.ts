@@ -1,9 +1,9 @@
 const TRACKS = [
-  "/quotesforyou/assets/music1.mp3",
-  "/quotesforyou/assets/music2.mp3",
-  "/quotesforyou/assets/music3.mp3",
-  "/quotesforyou/assets/music4.mp3",
-  "/quotesforyou/assets/music5.mp3",
+  "/assets/music1.mp3",
+  "/assets/music2.mp3",
+  "/assets/music3.mp3",
+  "/assets/music4.mp3",
+  "/assets/music5.mp3",
 ];
 
 const buffers = new Map<string, AudioBuffer | null>();
@@ -22,6 +22,7 @@ class AudioBus {
   private lastTrack: string | null = null;
   private token = 0;
   private failed = new Set<string>();
+  private musicMuted = false;
 
   unlock() {
     const Context = audioContext();
@@ -38,15 +39,15 @@ class AudioBus {
   }
 
   playClick() {
-    this.playSfx("/quotesforyou/assets/click.mp3");
+    this.playSfx("/assets/click.mp3");
   }
 
   playOpen() {
-    this.playSfx("/quotesforyou/assets/open.mp3");
+    this.playSfx("/assets/open.mp3");
   }
 
   playHold() {
-  this.playSfx("/quotesforyou/assets/hold.mp3");
+  this.playSfx("/assets/hold.mp3");
   }
 
   playSfx(url: string) {
@@ -54,7 +55,22 @@ class AudioBus {
     void this.spawn(url, this.sfxGain, false);
   }
 
+  setMusicMuted(muted: boolean) {
+    this.musicMuted = muted;
+    if (!this.ctx || !this.musicGain || !this.musicSource) return;
+    const now = this.ctx.currentTime;
+    const current = this.musicGain.gain.value;
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.setValueAtTime(current, now);
+    this.musicGain.gain.linearRampToValueAtTime(muted ? 0 : 0.58, now + (muted ? 0.15 : 0.25));
+  }
+
+  hasActiveMusic() {
+    return this.musicSource != null;
+  }
+
   startMusic() {
+    if (this.musicMuted) return;
     this.unlock();
     const token = ++this.token;
     void this.fadeCurrent(0.35).then(async () => {
@@ -67,7 +83,7 @@ class AudioBus {
       if (!url) return;
       this.lastTrack = url;
       const buffer = await this.load(url);
-      if (token !== this.token || !buffer || !this.ctx || !this.musicGain) return;
+      if (this.musicMuted || token !== this.token || !buffer || !this.ctx || !this.musicGain) return;
       const source = this.ctx.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
