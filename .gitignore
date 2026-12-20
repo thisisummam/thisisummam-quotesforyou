@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.node_modules.lock
+
+# Build & output
+dist/
+.output/
+.nitro/
+.tanstack/
+.vinxi/
+.vercel/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Grok builder & preview artifacts
+.grok/
+screenshots/
