@@ -4,7 +4,7 @@ import { previewPathRewrite } from "@/lib/preview-path-prefix";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-return createRouter({
+  return createRouter({
     routeTree,
     basepath: "/quotesforyou",
     rewrite: previewPathRewrite(),

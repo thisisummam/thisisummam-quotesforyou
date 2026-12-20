@@ -1,13 +1,32 @@
 {
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
   "redirects": [
-    { "source": "/", "destination": "/quotesforyou/", "permanent": false }
+    {
+      "source": "/",
+      "destination": "/quotesforyou/",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/quotesforyou/assets/:path*", "destination": "/assets/:path*" },
-    { "source": "/quotesforyou/data/:path*", "destination": "/data/:path*" },
-    { "source": "/quotesforyou/__grok/:path*", "destination": "/__grok/:path*" },
-    { "source": "/quotesforyou/favicon.svg", "destination": "/favicon.svg" },
-    { "source": "/quotesforyou/og.jpg", "destination": "/og.jpg" }
+    {
+      "source": "/quotesforyou/assets/:path*",
+      "destination": "/assets/:path*"
+    },
+    {
+      "source": "/quotesforyou/data/:path*",
+      "destination": "/data/:path*"
+    },
+    {
+      "source": "/quotesforyou/__grok/:path*",
+      "destination": "/__grok/:path*"
+    },
+    {
+      "source": "/quotesforyou/favicon.svg",
+      "destination": "/favicon.svg"
+    },
+    {
+      "source": "/quotesforyou/og.jpg",
+      "destination": "/og.jpg"
+    }
   ]
 }
