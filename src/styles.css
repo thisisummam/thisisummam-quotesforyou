@@ -268,7 +268,6 @@ html.light .bg {
 .lang-btn,
 .theme-btn,
 .next-btn,
-.music-btn,
 .share-btn,
 .env-hit {
   border: 0;
@@ -339,7 +338,6 @@ html.light .theme-btn {
 .lang-btn:active,
 .theme-btn:active,
 .next-btn:active,
-.music-btn:active,
 .share-btn:active {
   transform: scale(0.98);
 }
@@ -954,51 +952,6 @@ html.light .next-btn {
   border-color: #60a5fa;
 }
 
-.music-btn {
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid #4d86f5;
-  color: #ffffff;
-  background: linear-gradient(180deg, #12306a 0%, #0a1c40 50%, #071226 100%);
-  box-shadow:
-    0 0 0 1px rgba(150, 190, 255, 0.35),
-    0 0 20px rgba(50, 130, 255, 0.72);
-  transition:
-    opacity 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 150ms ease;
-}
-
-.music-btn svg {
-  width: 20px;
-  height: 20px;
-}
-
-.music-btn.is-muted {
-  border-color: var(--pill-border);
-  color: var(--muted);
-  background: var(--pill);
-  box-shadow: none;
-}
-
-html.light .music-btn {
-  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
-  border-color: #60a5fa;
-  color: #ffffff;
-}
-
-html.light .music-btn.is-muted {
-  border-color: var(--pill-border);
-  color: var(--muted);
-  background: var(--pill);
-  box-shadow: none;
-}
-
 .share-btn {
   width: 52px;
   height: 52px;
@@ -1121,8 +1074,7 @@ html.light .share-btn {
   .flap,
   .letter,
   .letter-actions,
-  .music-btn,
-  .share-btn,
+    .share-btn,
   .bokeh,
   .lang-btn,
   .theme-btn {
