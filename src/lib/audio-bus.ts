@@ -1,9 +1,9 @@
 const TRACKS = [
-  "/assets/music1.mp3",
-  "/assets/music2.mp3",
-  "/assets/music3.mp3",
-  "/assets/music4.mp3",
-  "/assets/music5.mp3",
+  "./assets/music1.mp3",
+  "./assets/music2.mp3",
+  "./assets/music3.mp3",
+  "./assets/music4.mp3",
+  "./assets/music5.mp3",
 ];
 
 const buffers = new Map<string, AudioBuffer | null>();
@@ -39,15 +39,15 @@ class AudioBus {
   }
 
   playClick() {
-    this.playSfx("/assets/click.mp3");
+    this.playSfx("./assets/click.mp3");
   }
 
   playOpen() {
-    this.playSfx("/assets/open.mp3");
+    this.playSfx("./assets/open.mp3");
   }
 
   playHold() {
-  this.playSfx("/assets/hold.mp3");
+  this.playSfx("./assets/hold.mp3");
   }
 
   playSfx(url: string) {

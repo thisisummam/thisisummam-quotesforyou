@@ -138,7 +138,7 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
     let cancelled = false;
     async function load() {
       try {
-        const response = await fetch("/data/quotes.json");
+        const response = await fetch("./data/quotes.json");
         if (!response.ok) throw new Error(String(response.status));
         const data: unknown = await response.json();
         if (!Array.isArray(data) || data.length < 1000 || !data.every(isQuote)) {
