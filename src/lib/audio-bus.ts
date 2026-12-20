@@ -1,10 +1,9 @@
-const TRACKS = [
-  "./assets/music1.mp3",
-  "./assets/music2.mp3",
-  "./assets/music3.mp3",
-  "./assets/music4.mp3",
-  "./assets/music5.mp3",
-];
+declare const __MUSIC_TRACKS__: string[] | undefined;
+
+const TRACKS: string[] =
+  typeof __MUSIC_TRACKS__ !== "undefined" && Array.isArray(__MUSIC_TRACKS__)
+    ? __MUSIC_TRACKS__
+    : [];
 
 const buffers = new Map<string, AudioBuffer | null>();
 

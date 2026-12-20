@@ -21,6 +21,22 @@ function hasGlobbedMigrations(root: string): boolean {
   }
 }
 
+/** Auto-discover public/assets/music<N>.mp3 and music (<N>).mp3 sorted numerically. */
+function discoverMusicTracks(root: string): string[] {
+  try {
+    return readdirSync(join(root, "public", "assets"))
+      .filter((name) => /^music(?:\s*\(\d+\)|\s*\d+)\.mp3$/i.test(name))
+      .sort((a, b) => {
+        const numA = Number(a.match(/\d+/)?.[0] ?? 0);
+        const numB = Number(b.match(/\d+/)?.[0] ?? 0);
+        return numA - numB || a.localeCompare(b);
+      })
+      .map((name) => `./assets/${encodeURIComponent(name)}`);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Finish PGLite bootstrap during dev-server setup (before traffic). Vite awaits
  * async `configureServer` hooks. Production: `src/lib/db` kicks `ensureDbReady`
@@ -146,7 +162,6 @@ function authPopupPlugin(): Plugin {
 // The dev server starts once `src/router.tsx` and `src/routes/` exist — see
 // AGENTS.md § "First scaffold".
 export default defineConfig(({ command, isPreview }) => ({
-  base: "/quotesforyou/",
   server: {
     host: "0.0.0.0",
     port: 8080,
@@ -156,6 +171,9 @@ export default defineConfig(({ command, isPreview }) => ({
     host: "127.0.0.1",
     port: 8081,
     strictPort: true,
+  },
+  define: {
+    __MUSIC_TRACKS__: JSON.stringify(discoverMusicTracks(process.cwd())),
   },
   resolve: { tsconfigPaths: true },
   plugins: [
