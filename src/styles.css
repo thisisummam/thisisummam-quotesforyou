@@ -10,6 +10,12 @@
 @import "@fontsource/fraunces/latin-ext-500.css";
 @import "@fontsource/fraunces/latin-ext-600.css";
 
+@property --theme-reveal {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   --bg: #000000;
   --fg: #ffffff;
@@ -30,6 +36,10 @@
   --paper-deep: #efe4d2;
   --font: "Inter", ui-sans-serif, system-ui, sans-serif;
   --serif: "Fraunces", "Iowan Old Style", Palatino, Georgia, serif;
+  --theme-x: 50%;
+  --theme-y: 50%;
+  --theme-end-radius: 150vmax;
+  --theme-feather: 260px;
   color-scheme: dark;
 }
 
@@ -307,6 +317,7 @@ html.light .bg {
 }
 
 .theme-btn {
+  position: relative;
   width: 44px;
   height: 44px;
   border-radius: 999px;
@@ -318,12 +329,53 @@ html.light .bg {
   box-shadow:
     0 0 0 1px rgba(90, 150, 255, 0.25),
     0 0 16px rgba(40, 110, 255, 0.45);
-  transition: transform 150ms ease;
+  transition:
+    transform 180ms ease,
+    background-color 420ms ease,
+    border-color 420ms ease,
+    color 420ms ease,
+    box-shadow 420ms ease;
 }
 
 .theme-btn svg {
   width: 18px;
   height: 18px;
+}
+
+.theme-icon-wrap {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.theme-icon {
+  position: absolute;
+  inset: 0;
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease;
+}
+
+.theme-icon-moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.theme-icon-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.45);
+}
+
+html.light .theme-icon-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.45);
+}
+
+html.light .theme-icon-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
 }
 
 html.light .theme-btn {
@@ -333,6 +385,91 @@ html.light .theme-btn {
   box-shadow:
     0 0 0 1px rgba(80, 140, 230, 0.18),
     0 0 14px rgba(47, 116, 255, 0.22);
+}
+
+/* Transisi Dark <-> Light radial gradient smooth dari pusat tombol tema */
+html.is-theme-transitioning::view-transition-old(root),
+html.is-theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  pointer-events: none;
+}
+
+html.is-theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.is-theme-transitioning::view-transition-new(root) {
+  z-index: 2;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-x) var(--theme-y),
+    #000 calc(var(--theme-reveal) - var(--theme-feather)),
+    rgba(0, 0, 0, 0.86) calc(var(--theme-reveal) - var(--theme-feather) * 0.62),
+    rgba(0, 0, 0, 0.38) calc(var(--theme-reveal) - var(--theme-feather) * 0.28),
+    transparent var(--theme-reveal)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-x) var(--theme-y),
+    #000 calc(var(--theme-reveal) - var(--theme-feather)),
+    rgba(0, 0, 0, 0.86) calc(var(--theme-reveal) - var(--theme-feather) * 0.62),
+    rgba(0, 0, 0, 0.38) calc(var(--theme-reveal) - var(--theme-feather) * 0.28),
+    transparent var(--theme-reveal)
+  );
+  animation: theme-radial-reveal 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes theme-radial-reveal {
+  from {
+    --theme-reveal: 0px;
+  }
+  to {
+    --theme-reveal: calc(var(--theme-end-radius) + var(--theme-feather));
+  }
+}
+
+/* Fallback radial gradient sweep untuk browser tanpa View Transitions API */
+.theme-wave-fallback {
+  position: fixed;
+  left: var(--theme-x);
+  top: var(--theme-y);
+  width: calc(var(--theme-end-radius) * 2);
+  height: calc(var(--theme-end-radius) * 2);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0.96;
+  transition:
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease;
+}
+
+.theme-wave-fallback.is-light {
+  background: radial-gradient(
+    circle,
+    #eef3fa 0%,
+    #eef3fa 62%,
+    rgba(238, 243, 250, 0.72) 80%,
+    rgba(238, 243, 250, 0) 100%
+  );
+}
+
+.theme-wave-fallback.is-dark {
+  background: radial-gradient(
+    circle,
+    #000000 0%,
+    #000000 62%,
+    rgba(10, 17, 71, 0.72) 80%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.theme-wave-fallback.is-active {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+
+.theme-wave-fallback.is-fading {
+  opacity: 0;
 }
 
 .lang-btn:active,
@@ -1077,8 +1214,14 @@ html.light .share-btn {
     .share-btn,
   .bokeh,
   .lang-btn,
-  .theme-btn {
+  .theme-btn,
+  .theme-icon,
+  .theme-wave-fallback {
     transition: none;
+  }
+
+  html.is-theme-transitioning::view-transition-new(root) {
+    animation: none;
   }
 }
 

@@ -1,5 +1,6 @@
 import { Check, Moon, Share2, Sun } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { audio } from "@/lib/audio-bus";
 import { copy, type Lang } from "@/lib/i18n";
 import { loadBag, takeNext, type Bag } from "@/lib/quote-bag";
@@ -45,6 +46,9 @@ function applyTheme(theme: Theme) {
 
 export function Experience() {
   const envHitRef = useRef<HTMLButtonElement | null>(null);
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const themeTransitionRef = useRef<{ skipTransition?: () => void } | null>(null);
+  const themeWaveTimerRef = useRef<number | null>(null);
 
 function resetEnvTilt() {
   const el = envHitRef.current;
@@ -151,6 +155,7 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
     return () => {
       cancelled = true;
       active.forEach((id) => window.clearTimeout(id));
+      if (themeWaveTimerRef.current != null) window.clearTimeout(themeWaveTimerRef.current);
     };
   }, []);
 
@@ -181,10 +186,97 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
   function toggleTheme() {
     audio.unlock();
     audio.playClick();
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    localStorage.setItem(THEME_KEY, next);
-    applyTheme(next);
+    const next: Theme = theme === "dark" ? "light" : "dark";
+
+    const commitTheme = () => {
+      setTheme(next);
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    };
+
+    if (typeof window === "undefined") {
+      commitTheme();
+      return;
+    }
+
+    const root = document.documentElement;
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const btn = themeBtnRef.current;
+    const rect = btn?.getBoundingClientRect();
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 36;
+    const y = rect ? rect.top + rect.height / 2 : 36;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+    const feather = Math.max(180, Math.round(endRadius * 0.28));
+
+    root.style.setProperty("--theme-x", `${x.toFixed(1)}px`);
+    root.style.setProperty("--theme-y", `${y.toFixed(1)}px`);
+    root.style.setProperty("--theme-end-radius", `${Math.ceil(endRadius)}px`);
+    root.style.setProperty("--theme-feather", `${feather}px`);
+
+    const docWithTransition = document as Document & {
+      startViewTransition?: (callback: () => void) => {
+        finished: Promise<void>;
+        skipTransition?: () => void;
+      };
+    };
+
+    if (prefersReduced) {
+      commitTheme();
+      return;
+    }
+
+    if (typeof docWithTransition.startViewTransition === "function") {
+      themeTransitionRef.current?.skipTransition?.();
+      root.classList.add("is-theme-transitioning");
+      root.dataset.themeDirection = next === "light" ? "to-light" : "to-dark";
+
+      const transition = docWithTransition.startViewTransition(() => {
+        flushSync(() => {
+          commitTheme();
+        });
+      });
+
+      themeTransitionRef.current = transition;
+      void transition.finished.finally(() => {
+        if (themeTransitionRef.current === transition) {
+          themeTransitionRef.current = null;
+          root.classList.remove("is-theme-transitioning");
+          delete root.dataset.themeDirection;
+        }
+      });
+      return;
+    }
+
+    // Fallback halus untuk browser tanpa View Transitions API
+    if (themeWaveTimerRef.current != null) {
+      window.clearTimeout(themeWaveTimerRef.current);
+      themeWaveTimerRef.current = null;
+    }
+    const existingWave = document.querySelector(".theme-wave-fallback");
+    existingWave?.remove();
+
+    const wave = document.createElement("div");
+    wave.className = `theme-wave-fallback is-${next}`;
+    wave.style.setProperty("--theme-x", `${x.toFixed(1)}px`);
+    wave.style.setProperty("--theme-y", `${y.toFixed(1)}px`);
+    wave.style.setProperty("--theme-end-radius", `${Math.ceil(endRadius)}px`);
+    document.body.appendChild(wave);
+
+    window.requestAnimationFrame(() => {
+      wave.classList.add("is-active");
+    });
+
+    themeWaveTimerRef.current = window.setTimeout(() => {
+      commitTheme();
+      wave.classList.add("is-fading");
+      themeWaveTimerRef.current = window.setTimeout(() => {
+        wave.remove();
+        themeWaveTimerRef.current = null;
+      }, 420);
+    }, 320);
   }
 
   async function handleShare() {
@@ -283,12 +375,16 @@ function openNext() {
             </button>
           </div>
           <button
+            ref={themeBtnRef}
             type="button"
             className="theme-btn"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? text.themeToLight : text.themeToDark}
           >
-            {theme === "dark" ? <Moon strokeWidth={1.75} /> : <Sun strokeWidth={1.75} />}
+            <span className="theme-icon-wrap" aria-hidden="true">
+              <Moon className="theme-icon theme-icon-moon" strokeWidth={1.75} />
+              <Sun className="theme-icon theme-icon-sun" strokeWidth={1.75} />
+            </span>
           </button>
         </div>
       </header>
