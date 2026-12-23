@@ -1,9 +1,16 @@
-import { Check, Moon, Share2, Sun } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { ArrowLeft, Check, History, Moon, Search, Share2, Sun, Trash2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { audio } from "@/lib/audio-bus";
 import { copy, type Lang } from "@/lib/i18n";
 import { loadBag, takeNext, type Bag } from "@/lib/quote-bag";
+import {
+  addQuoteHistory,
+  clearQuoteHistory,
+  loadQuoteHistory,
+  removeQuoteHistory,
+  type QuoteHistoryEntry,
+} from "@/lib/quote-history";
 import { shareQuoteCard } from "@/lib/share-card";
 
 type Theme = "dark" | "light";
@@ -42,6 +49,20 @@ function applyTheme(theme: Theme) {
   root.classList.toggle("dark", theme !== "light");
   const meta = document.querySelector('meta[name="theme-color"]');
   meta?.setAttribute("content", theme === "light" ? "#eef3fa" : "#000000");
+}
+
+function formatHistoryTime(ts: number, lang: Lang): string {
+  try {
+    return new Intl.DateTimeFormat(lang === "id" ? "id-ID" : "en-US", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(ts));
+  } catch {
+    return "";
+  }
 }
 
 export function Experience() {
@@ -114,6 +135,11 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<QuoteRecord[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
+  const [history, setHistory] = useState<QuoteHistoryEntry[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [historyShareId, setHistoryShareId] = useState<number | null>(null);
   const bagRef = useRef<Bag | null>(null);
   const lockRef = useRef(false);
   const timers = useRef<number[]>([]);
@@ -145,6 +171,7 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
         }
         if (cancelled) return;
         bagRef.current = loadBag(data.length);
+        setHistory(loadQuoteHistory(data.length));
         setQuotes(data);
         setPhase("entering");
       } catch {
@@ -164,6 +191,43 @@ function handleEnvMove(e: PointerEvent<HTMLButtonElement>) {
     const id = window.setTimeout(() => setPhase("idle"), motionMs(1150));
     return () => window.clearTimeout(id);
   }, [phase]);
+
+  useEffect(() => {
+    if (!historyOpen) {
+      setConfirmClear(false);
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        audio.unlock();
+        audio.playClick();
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyOpen]);
+
+  const filteredHistory = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    return history
+      .map((entry) => {
+        const item = quotes[entry.id];
+        if (!item) return null;
+        const body = lang === "id" ? item.id || item.en : item.en;
+        if (
+          q &&
+          !body.toLowerCase().includes(q) &&
+          !item.en.toLowerCase().includes(q) &&
+          !item.id.toLowerCase().includes(q) &&
+          !item.author.toLowerCase().includes(q)
+        ) {
+          return null;
+        }
+        return { entry, item, body };
+      })
+      .filter((x): x is { entry: QuoteHistoryEntry; item: QuoteRecord; body: string } => x !== null);
+  }, [history, quotes, lang, historyQuery]);
 
   function later(run: () => void, ms: number) {
     const id = window.setTimeout(run, ms);
@@ -313,6 +377,7 @@ function openEnvelope() {
   const drawn = takeNext(bagRef.current);
   bagRef.current = drawn.bag;
   setCurrent(drawn.id);
+  setHistory((prev) => addQuoteHistory(prev, drawn.id));
   setPhase("opening");
   later(() => setPhase("open"), motionMs(720));
   later(() => {
@@ -335,8 +400,59 @@ function openNext() {
   }, motionMs(1280));
 }
 
+  function openHistoryView() {
+    audio.unlock();
+    audio.playClick();
+    setConfirmClear(false);
+    setHistoryOpen(true);
+  }
+
+  function closeHistoryView() {
+    audio.unlock();
+    audio.playClick();
+    setConfirmClear(false);
+    setHistoryOpen(false);
+  }
+
+  function handleRemoveHistoryItem(id: number) {
+    audio.unlock();
+    audio.playClick();
+    setHistory((prev) => removeQuoteHistory(prev, id));
+  }
+
+  function handleClearHistoryClick() {
+    audio.unlock();
+    audio.playClick();
+    if (!confirmClear) {
+      setConfirmClear(true);
+      later(() => setConfirmClear(false), 3500);
+      return;
+    }
+    setHistory(clearQuoteHistory());
+    setConfirmClear(false);
+  }
+
+  async function handleShareFromHistory(id: number, item: QuoteRecord, body: string) {
+    if (historyShareId != null) return;
+    audio.unlock();
+    audio.playClick();
+    setHistoryShareId(id);
+    try {
+      await shareQuoteCard({
+        quote: body,
+        author: item.author || undefined,
+        theme,
+        lang,
+      });
+    } catch {
+      // Ignore share errors in history modal
+    } finally {
+      setHistoryShareId(null);
+    }
+  }
+
   return (
-    <div className={`world is-${phase}`}>
+    <div className={`world is-${phase}${historyOpen ? " is-history-open" : ""}`}>
       <div className="bg" />
       <div className="bokeh" aria-hidden="true">
         <span className="orb orb-a" />
@@ -354,6 +470,21 @@ function openNext() {
           <p className="brand-tag">Quotes for you</p>
         </div>
         <div className="controls">
+          <button
+            type="button"
+            className={historyOpen ? "history-toggle-btn is-active" : "history-toggle-btn"}
+            onClick={openHistoryView}
+            aria-label={text.historyTitle}
+            title={text.historyTitle}
+          >
+            <History size={16} strokeWidth={2} aria-hidden="true" />
+            <span className="history-toggle-label">{text.history}</span>
+            {history.length > 0 ? (
+              <span className="history-badge" aria-hidden="true">
+                {history.length > 99 ? "99+" : history.length}
+              </span>
+            ) : null}
+          </button>
           <div className="lang-switch" role="group" aria-label={text.language}>
             <button
               type="button"
@@ -471,6 +602,109 @@ function openNext() {
           ) : null}
         </div>
       </main>
+
+      {historyOpen ? (
+        <section
+          className="history-view"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="history-view-title"
+        >
+          <div className="history-shell">
+            <header className="history-header">
+              <div className="history-heading">
+                <h2 id="history-view-title" className="history-title">
+                  {text.historyTitle}
+                </h2>
+                <p className="history-count">{text.historyCount(history.length)}</p>
+              </div>
+              <div className="history-header-actions">
+                {history.length > 0 ? (
+                  <button
+                    type="button"
+                    className={confirmClear ? "history-clear-btn is-confirm" : "history-clear-btn"}
+                    onClick={handleClearHistoryClick}
+                  >
+                    <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                    <span>{confirmClear ? text.historyClearConfirm : text.historyClear}</span>
+                  </button>
+                ) : null}
+                <button type="button" className="history-back-btn" onClick={closeHistoryView}>
+                  <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>{text.historyBack}</span>
+                </button>
+              </div>
+            </header>
+
+            {history.length > 0 ? (
+              <div className="history-search-wrap">
+                <Search size={16} strokeWidth={2} className="history-search-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  className="history-search-input"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder={text.historySearch}
+                  aria-label={text.historySearch}
+                />
+              </div>
+            ) : null}
+
+            <div className="history-list-wrap">
+              {history.length === 0 ? (
+                <div className="history-empty">
+                  <History size={28} strokeWidth={1.6} aria-hidden="true" />
+                  <p>{text.historyEmpty}</p>
+                </div>
+              ) : filteredHistory.length === 0 ? (
+                <div className="history-empty">
+                  <Search size={24} strokeWidth={1.6} aria-hidden="true" />
+                  <p>{text.historyNoMatch}</p>
+                </div>
+              ) : (
+                <ul className="history-list">
+                  {filteredHistory.map(({ entry, item, body }) => (
+                    <li key={entry.id} className="history-card">
+                      <p className="history-card-quote">“{body}”</p>
+                      <div className="history-card-meta">
+                        <div className="history-card-info">
+                          {item.author ? (
+                            <span className="history-card-author">{item.author}</span>
+                          ) : null}
+                          <time className="history-card-time" dateTime={new Date(entry.ts).toISOString()}>
+                            {formatHistoryTime(entry.ts, lang)}
+                          </time>
+                        </div>
+                        <div className="history-card-actions">
+                          <button
+                            type="button"
+                            className="history-icon-btn"
+                            onClick={() => void handleShareFromHistory(entry.id, item, body)}
+                            disabled={historyShareId === entry.id}
+                            aria-label={text.share}
+                            title={text.share}
+                          >
+                            <Share2 size={15} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="history-icon-btn is-danger"
+                            onClick={() => handleRemoveHistoryItem(entry.id)}
+                            aria-label={text.historyRemoveItem}
+                            title={text.historyRemoveItem}
+                          >
+                            <X size={15} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

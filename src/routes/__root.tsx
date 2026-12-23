@@ -1,6 +1,4 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
-import { AuthProvider } from "@/lib/auth/provider";
-import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
 const THEME_BOOT = `!function(){try{var t=localStorage.getItem("thisisummam-theme");var r=document.documentElement;if(t==="light"){r.classList.add("light");r.classList.remove("dark")}else{r.classList.add("dark");r.classList.remove("light")}var l=localStorage.getItem("thisisummam-lang");r.lang=l==="en"?"en":"id"}catch(e){document.documentElement.classList.add("dark")}}();`;
@@ -17,8 +15,6 @@ export const Route = createRootRoute({
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/quotesforyou/favicon.svg" },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/quotesforyou/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/quotesforyou/__grok/icon-180.png" },
     ],
     scripts: [{ children: THEME_BOOT }],
   }),
@@ -28,10 +24,7 @@ export const Route = createRootRoute({
         <HeadContent />
       </head>
       <body>
-        <PreviewHostBridge />
-        <AuthProvider>
-          <Outlet />
-        </AuthProvider>
+        <Outlet />
         <Scripts />
       </body>
     </html>
